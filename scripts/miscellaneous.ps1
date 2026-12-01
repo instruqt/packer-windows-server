@@ -1,8 +1,10 @@
 # Disable automatic start ServerManager
-Get-ScheduledTask -TaskName ServerManager | Disable-ScheduledTask -Verbose
+# Absent on Windows 11.
+Get-ScheduledTask -TaskName ServerManager -ErrorAction SilentlyContinue | Disable-ScheduledTask -Verbose
 
 # Remove link to GCloud SDK Shell
-Remove-Item -Path 'C:\Users\Public\Desktop\Google Cloud SDK Shell.lnk' -Force
+# Only present on GCE images.
+Remove-Item -Path 'C:\Users\Public\Desktop\Google Cloud SDK Shell.lnk' -Force -ErrorAction SilentlyContinue
 
 # Suppress the "Do you want to allow your PC to be discoverable..." network
 # location prompt on first boot.

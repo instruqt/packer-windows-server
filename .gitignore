@@ -1,0 +1,5 @@
+# QEMU build inputs and outputs (make qemu-inputs / make build-qemu)
+build/
+virtio/
+output-*/
+*.auto.pkrvars.hcl
