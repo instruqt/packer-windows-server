@@ -1,6 +1,6 @@
 # Last step of the QEMU builds, run as SYSTEM by shutdown-qemu.ps1: remove
-# everything the build left behind, then power off so Packer can collect the
-# disk.
+# everything the build left behind, log Administrator in once, then power off
+# so Packer can collect the disk.
 Start-Transcript -Path 'C:\Windows\Temp\finalize-qemu.log' -Force | Out-Null
 
 # Build account, WinRM listener, certificate and firewall rule.
@@ -40,9 +40,26 @@ Set-ItemProperty -Path $wl -Name DefaultPassword -Value $password
 Set-ItemProperty -Path $wl -Name AutoAdminLogon -Value '1'
 Remove-ItemProperty -Path $wl -Name AutoLogonCount -ErrorAction SilentlyContinue
 
+# Log Administrator in once before the image is sealed. Otherwise every lab
+# VM creates the profile at its first logon, which on Windows 11 means a minute
+# or more of app setup before the desktop appears. So restart instead of
+# powering off: autologon creates the profile, and a one-time logon task powers
+# the VM off once the desktop has settled.
+@'
+for ($i = 0; $i -lt 120 -and -not (Get-Process explorer -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 5 }
+Start-Sleep -Seconds 120
+Unregister-ScheduledTask -TaskName 'Packer Seal' -Confirm:$false
+Remove-Item -Path $MyInvocation.MyCommand.Source -Force
+Stop-Computer -Force
+'@ | Set-Content -Path 'C:\seal-qemu.ps1' -Encoding UTF8
+$action    = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoProfile -ExecutionPolicy Bypass -File C:\seal-qemu.ps1'
+$trigger   = New-ScheduledTaskTrigger -AtLogOn -User 'Administrator'
+$principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+Register-ScheduledTask -TaskName 'Packer Seal' -Action $action -Trigger $trigger -Principal $principal -Force | Out-Null
+
 Unregister-ScheduledTask -TaskName 'Packer Finalize' -Confirm:$false
 Remove-Item -Path 'C:\shutdown-qemu.ps1' -Force -ErrorAction SilentlyContinue
 
 Stop-Transcript | Out-Null
 Remove-Item -Path $MyInvocation.MyCommand.Source -Force
-Stop-Computer -Force
+Restart-Computer -Force
