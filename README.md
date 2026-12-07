@@ -27,7 +27,12 @@ forbid commercial use. Rebuild at least every 60 days.
 
 ### What's in the image
 
-* virtio-win drivers (disk, network, RNG), installed by Setup from the build CD.
+* virtio-win drivers (disk, network, RNG, and `viogpudo` for the `virtio-vga`
+  display), installed by Setup from the build CD. The build runs on
+  `virtio-vga` like lab VMs, so the display driver is already bound when the
+  image ships. Without it Windows uses the Basic Display Adapter, stuck at
+  1024x768. The driver's resolution service (`vgpusrv`), which its INF
+  doesn't install, follows the desktop panel's size.
 * The Instruqt agent (lab-sdk `cmd/agent`, built for Windows) at
   `C:\Program Files\Instruqt\agent.exe`, run as the `InstruqtAgent` service
   (SYSTEM) and restarted whenever it exits. It logs to
@@ -42,6 +47,17 @@ forbid commercial use. Rebuild at least every 60 days.
   Administrator, which gets a random password at build time. Nobody knows that
   password, so RDP only works once a lab sets its own (see lab-sdk
   `build/images/README.md`).
+* Tuned for a remote screen and short-lived VMs:
+  * Visual effects set to "best performance", no transparency, and a solid
+    background instead of a photo or Spotlight. Every redraw goes through the
+    desktop relay.
+  * No automatic maintenance while the VM is idle.
+  * Administrator logs in once during the build, so lab VMs don't create the
+    profile at first logon.
+  * Server 2025: Microsoft Defender is removed. Its first scan cost every lab
+    VM a quarter of a core for minutes after boot. Windows 11 keeps it, because
+    Tamper Protection blocks turning it off from a script, but the build updates
+    its signatures.
 * Legacy BIOS boot on an MBR disk, which the provider boots as BIOS.
 * Not sysprepped: every clone keeps the computer name `WIN-LAB` and shares a
   machine SID, and boots in well under the provider's 120s agent timeout.

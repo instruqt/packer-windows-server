@@ -64,6 +64,9 @@ locals {
     format           = "qcow2"
     disk_compression = false # compression saved ~5% but every boot read had to decompress
     headless         = true
+    # The display device the provider gives VMs, so Windows binds viogpudo
+    # during the build instead of in every lab VM.
+    vga = "virtio"
   }
 }
 
@@ -82,6 +85,7 @@ source "qemu" "server-2025" {
   format           = local.qemu.format
   disk_compression = local.qemu.disk_compression
   headless         = local.qemu.headless
+  vga              = local.qemu.vga
 
   cd_label = "PROVISION"
   cd_files = ["./virtio/2k25", "./scripts/bootstrap-packer.ps1", "./build/agent.exe", "./build/cloudbase-init.msi"]
@@ -124,6 +128,7 @@ source "qemu" "windows-11" {
   format           = local.qemu.format
   disk_compression = local.qemu.disk_compression
   headless         = local.qemu.headless
+  vga              = local.qemu.vga
 
   cd_label = "PROVISION"
   cd_files = ["./virtio/w11", "./scripts/bootstrap-packer.ps1", "./build/agent.exe", "./build/cloudbase-init.msi"]
@@ -175,10 +180,11 @@ build {
       "./scripts/disable-uac.ps1",
       "./scripts/miscellaneous.ps1",
       "./scripts/browser-settings.ps1",
-      "./scripts/display-settings.ps1",
       "./scripts/lab-defaults.ps1",
+      "./scripts/defender.ps1",
       "./scripts/install-cloudbase-init.ps1",
       "./scripts/install-agent.ps1",
+      "./scripts/install-viogpu-resolution.ps1",
     ]
     valid_exit_codes = [0, 3010]
   }
@@ -187,8 +193,14 @@ build {
     restart_timeout = "60m"
   }
 
-  # cleanup-packer.ps1 only runs when this flag exists.
+  # cleanup-packer.ps1 only runs when this flag exists. Fail first if
+  # lab-defaults.ps1 never finished or Server still has Defender: Packer
+  # carries on when antivirus blocks a script outright.
   provisioner "powershell" {
-    inline = ["New-Item -Path C:/packer.done -ItemType File -Force | Out-Null"]
+    inline = [
+      "if (-not (Test-Path C:/ProgramData/Instruqt/lab-defaults.done)) { Write-Error 'lab-defaults.ps1 did not run'; exit 1 }",
+      "if ((Get-CimInstance Win32_OperatingSystem).ProductType -ne 1 -and (Get-Service WinDefend -ErrorAction SilentlyContinue)) { Write-Error 'Defender is still installed'; exit 1 }",
+      "New-Item -Path C:/packer.done -ItemType File -Force | Out-Null",
+    ]
   }
 }

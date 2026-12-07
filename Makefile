@@ -14,8 +14,9 @@ CLOUDBASE_INIT_URL    := https://github.com/cloudbase/cloudbase-init/releases/do
 CLOUDBASE_INIT_SHA256 := ffbf80515a7311ed00800276a6af7aab23b41d7acf13e79ce3d2d56844f638f7
 
 # Only the drivers the provider's virtual hardware needs: virtio-blk disks,
-# virtio-net NICs and virtio-rng.
-VIRTIO_DRIVERS := viostor NetKVM viorng
+# virtio-net NICs, virtio-rng and the virtio-vga display (viogpudo). Without
+# viogpudo Windows falls back to the Basic Display Adapter.
+VIRTIO_DRIVERS := viostor NetKVM viorng viogpudo
 
 .PHONY: build build-qemu publish-qemu qemu-inputs
 
