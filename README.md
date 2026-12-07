@@ -56,7 +56,7 @@ forbid commercial use. Rebuild at least every 60 days.
   * Server 2025: Microsoft Defender is removed. Its first scan cost every lab
     VM a quarter of a core for minutes after boot. Windows 11 keeps it, because
     Tamper Protection blocks turning it off from a script, but the build updates
-    its signatures and runs a quick scan.
+    its signatures.
 * Legacy BIOS boot on an MBR disk, which the provider boots as BIOS.
 * Not sysprepped: every clone keeps the computer name `WIN-LAB` and shares a
   machine SID, and boots in well under the provider's 120s agent timeout.

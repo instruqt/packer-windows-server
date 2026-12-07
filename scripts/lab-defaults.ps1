@@ -35,44 +35,10 @@ New-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\WindowsStore' -Name Au
 # a lab VM sits idle.
 New-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\Maintenance' -Name MaintenanceDisabled -Value 1 -PropertyType DWord -Force | Out-Null
 
-# Visual effects off and a plain background, in the Default profile so the
-# Administrator profile inherits them. Every frame of a lab VM's screen goes
-# through the desktop relay, so animations, transparency and photo wallpapers
-# cost CPU and bandwidth on every redraw. This replaces display-settings.ps1,
-# which the GCE build uses to turn every effect on.
-& reg.exe load HKU\LabDefault C:\Users\Default\NTUSER.DAT | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "loading the Default profile's hive failed ($LASTEXITCODE)" }
-# reg.exe, not the registry provider: the provider keeps handles open on the
-# loaded hive, and then it won't unload.
-try {
-    $values = @(
-        # Performance Options: 2 = "Adjust for best performance", plus its mask.
-        @('Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects', 'VisualFXSetting', 'REG_DWORD', '2'),
-        @('Control Panel\Desktop', 'UserPreferencesMask', 'REG_BINARY', '9012038010000000'),
-        @('Control Panel\Desktop', 'DragFullWindows', 'REG_SZ', '0'),
-        @('Control Panel\Desktop\WindowMetrics', 'MinAnimate', 'REG_SZ', '0'),
-        @('Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced', 'TaskbarAnimations', 'REG_DWORD', '0'),
-        @('Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced', 'ListviewAlphaSelect', 'REG_DWORD', '0'),
-        @('Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced', 'ListviewShadow', 'REG_DWORD', '0'),
-        @('Software\Microsoft\Windows\CurrentVersion\Themes\Personalize', 'EnableTransparency', 'REG_DWORD', '0'),
-        @('Software\Microsoft\Windows\DWM', 'EnableAeroPeek', 'REG_DWORD', '0'),
-        # A solid colour instead of a photo, and no Spotlight rotating it.
-        @('Control Panel\Desktop', 'WallPaper', 'REG_SZ', ''),
-        @('Control Panel\Colors', 'Background', 'REG_SZ', '0 78 152'),
-        @('Software\Policies\Microsoft\Windows\CloudContent', 'DisableWindowsSpotlightFeatures', 'REG_DWORD', '1')
-    )
-    foreach ($v in $values) {
-        # PowerShell 5.1 drops an empty argument, and reg add without /d sets
-        # an empty value.
-        $data = if ($v[3] -ne '') { '/d', $v[3] } else { @() }
-        & reg.exe add "HKU\LabDefault\$($v[0])" /v $v[1] /t $v[2] @data /f | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "setting $($v[0])\$($v[1]) failed ($LASTEXITCODE)" }
-    }
-}
-finally {
-    & reg.exe unload HKU\LabDefault | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "unloading the Default profile's hive failed ($LASTEXITCODE)" }
-}
+# Visual effects and the plain background are per-user settings, applied by
+# finalize-qemu.ps1 once the build's Administrator logon has created the
+# profile: Windows applies its default theme at first logon, which overwrote
+# them when they were set in the Default profile.
 
 # Windows 11: no "Hi, we're getting things ready" screen at first logon, no
 # suggested apps installed into the profile.

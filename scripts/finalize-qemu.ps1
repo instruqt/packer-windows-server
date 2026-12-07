@@ -45,9 +45,40 @@ Remove-ItemProperty -Path $wl -Name AutoLogonCount -ErrorAction SilentlyContinue
 # or more of app setup before the desktop appears. So restart instead of
 # powering off: autologon creates the profile, and a one-time logon task powers
 # the VM off once the desktop has settled.
+#
+# The task also turns visual effects off and sets a plain background in that
+# profile. Every frame of a lab VM's screen goes through the desktop relay, so
+# animations, transparency and photo wallpapers cost CPU and bandwidth on every
+# redraw. It sets them only now because Windows applies its default theme at
+# first logon, which overwrote them in the Default profile. They show from the
+# next logon, which is the lab VM's.
 @'
 for ($i = 0; $i -lt 120 -and -not (Get-Process explorer -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 5 }
 Start-Sleep -Seconds 120
+$hive = 'HKU\' + (Get-LocalUser -Name Administrator).SID.Value
+$values = @(
+    # Performance Options: 2 = "Adjust for best performance", plus its mask.
+    @('Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects', 'VisualFXSetting', 'REG_DWORD', '2'),
+    @('Control Panel\Desktop', 'UserPreferencesMask', 'REG_BINARY', '9012038010000000'),
+    @('Control Panel\Desktop', 'DragFullWindows', 'REG_SZ', '0'),
+    @('Control Panel\Desktop\WindowMetrics', 'MinAnimate', 'REG_SZ', '0'),
+    @('Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced', 'TaskbarAnimations', 'REG_DWORD', '0'),
+    @('Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced', 'ListviewAlphaSelect', 'REG_DWORD', '0'),
+    @('Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced', 'ListviewShadow', 'REG_DWORD', '0'),
+    @('Software\Microsoft\Windows\CurrentVersion\Themes\Personalize', 'EnableTransparency', 'REG_DWORD', '0'),
+    @('Software\Microsoft\Windows\DWM', 'EnableAeroPeek', 'REG_DWORD', '0'),
+    # A solid colour instead of a photo, and no Spotlight rotating it.
+    @('Control Panel\Desktop', 'WallPaper', 'REG_SZ', ''),
+    @('Control Panel\Colors', 'Background', 'REG_SZ', '0 78 152'),
+    @('Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers', 'BackgroundType', 'REG_DWORD', '1'),
+    @('Software\Policies\Microsoft\Windows\CloudContent', 'DisableWindowsSpotlightFeatures', 'REG_DWORD', '1')
+)
+foreach ($v in $values) {
+    # PowerShell 5.1 drops an empty argument, and reg add without /d sets an
+    # empty value.
+    $data = if ($v[3] -ne '') { '/d', $v[3] } else { @() }
+    & reg.exe add "$hive\$($v[0])" /v $v[1] /t $v[2] @data /f | Out-Null
+}
 Unregister-ScheduledTask -TaskName 'Packer Seal' -Confirm:$false
 Remove-Item -Path $MyInvocation.MyCommand.Source -Force
 Stop-Computer -Force
