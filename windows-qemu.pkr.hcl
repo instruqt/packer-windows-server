@@ -184,6 +184,7 @@ build {
       "./scripts/defender.ps1",
       "./scripts/install-cloudbase-init.ps1",
       "./scripts/install-agent.ps1",
+      "./scripts/install-viogpu-resolution.ps1",
     ]
     valid_exit_codes = [0, 3010]
   }

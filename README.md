@@ -31,7 +31,8 @@ forbid commercial use. Rebuild at least every 60 days.
   display), installed by Setup from the build CD. The build runs on
   `virtio-vga` like lab VMs, so the display driver is already bound when the
   image ships. Without it Windows uses the Basic Display Adapter, stuck at
-  1024x768.
+  1024x768. The driver's resolution service (`vgpusrv`), which its INF
+  doesn't install, follows the desktop panel's size.
 * The Instruqt agent (lab-sdk `cmd/agent`, built for Windows) at
   `C:\Program Files\Instruqt\agent.exe`, run as the `InstruqtAgent` service
   (SYSTEM) and restarted whenever it exits. It logs to
